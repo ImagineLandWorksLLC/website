@@ -1,0 +1,46 @@
+---
+// Service page hero. A real job photo when the service has one (serviceSections.ts `hero`),
+// otherwise plain forest green; never a stand-in graphic.
+import { contact } from "@data/contact";
+import { photoAlt } from "@data/serviceSections";
+import type { ServiceSectionData } from "@data/serviceSections";
+import HeroPhoto from "@components/HeroPhoto.astro";
+import { resolveServiceImage } from "@utils/images";
+
+interface Props {
+  title: string;
+  description: string;
+  photo?: ServiceSectionData["hero"];
+}
+
+const { title, description, photo } = Astro.props;
+const image = photo && resolveServiceImage(photo.src);
+if (photo && !image) throw new Error(`serviceSections.ts: missing hero photo ${photo.src}`);
+---
+
+<section class="relative isolate overflow-hidden bg-primary text-primary-content">
+  {photo && image && <HeroPhoto src={image} alt={photoAlt(photo.src)} position={photo.position} caption={photo.caption} />}
+
+  <div class="container mx-auto px-6">
+    <div
+      class:list={[
+        "flex flex-col justify-center pb-10",
+        image ? "pt-4 lg:max-w-[min(36rem,42%)] lg:min-h-[28rem] lg:py-14" : "pt-12 max-w-3xl lg:py-20",
+      ]}
+    >
+      <h1 class="text-primary-content mb-4">{title}</h1>
+      <p class="text-lg leading-relaxed text-primary-content/90 mb-0">{description}</p>
+      <div class="flex flex-wrap gap-3 mt-6" data-hero-actions>
+        <a href="/book/" class="btn tap btn-brand btn-lg" data-cta="estimate">Get a Free Estimate</a>
+        <a
+          href={contact.phone.tel}
+          class="btn tap btn-lg btn-outline border-primary-content/70 text-primary-content hover:bg-primary-content hover:text-primary hover:border-primary-content"
+          data-cta="call"
+        >
+          Call {contact.phone.display}
+        </a>
+      </div>
+      <p class="mt-5 mb-0 text-primary-content/85">Insured. Locally owned.</p>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,68 @@
+---
+// About: Seth first, then how a job works (with the tractor) and the equipment.
+// Say only what is on record. Seth's own story can be added when he supplies it
+// (docs/OWNER-DECISIONS.md).
+import { Image } from "astro:assets";
+import ownerPhoto from "@assets/images/owner-photo.png";
+import HowItWorks from "@components/HowItWorks.astro";
+import EquipmentShowcase from "@components/EquipmentShowcase.astro";
+import { contact } from "@data/contact";
+import { equipmentList } from "@data/equipment";
+import { processSteps } from "@data/processSteps";
+---
+
+<section class="bg-base-100 py-10 md:py-20">
+  <div class="container mx-auto px-6">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16 items-center">
+      <Image
+        src={ownerPhoto}
+        alt="Seth, owner of Imagine Land Works, on a CAT compact track loader"
+        class="w-full aspect-3/2 rounded-box object-cover object-[60%_40%]"
+        widths={[400, 800, 1170]}
+        sizes="(min-width: 1024px) 50vw, 100vw"
+        loading="eager"
+        fetchpriority="high"
+      />
+
+      <div>
+        <h1 class="text-primary">Meet Seth and Imagine Land Works</h1>
+        <div class="text-lg leading-relaxed text-base-content/80">
+          <p>
+            Imagine Land Works is a locally owned land clearing business in Lakeland, Florida. It
+            started in {contact.founding}, and its owner, Seth, runs it.
+          </p>
+          <p>
+            We clear overgrown land, grade it and dig what your project needs, for homeowners,
+            builders and landowners. You work directly with the people who answer the phone and
+            show up at your property.
+          </p>
+          <p>
+            You get the scope and price in writing before we start. If something needs to change, we
+            talk to you first. We're insured.
+          </p>
+        </div>
+        <div class="flex gap-3 mt-6 flex-wrap">
+          <a href="/book/" class="btn tap btn-brand btn-lg" data-cta="estimate">Get a Free Estimate</a>
+          <a href="/services/" class="btn tap btn-outline btn-primary btn-lg">View our services</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<HowItWorks steps={processSteps} />
+<EquipmentShowcase equipment={equipmentList} />
+
+<!-- Brown, not forest, so it stays separate from the forest footer below -->
+<section class="bg-accent-strong text-primary-content section-y">
+  <div class="container mx-auto px-6 text-center max-w-2xl">
+    <p class="font-heading uppercase tracking-wide text-3xl md:text-4xl leading-tight mb-8">
+      Can you imagine the land works?
+    </p>
+    <div class="flex flex-wrap justify-center gap-3">
+      <a href="/book/" class="btn tap btn-brand btn-lg" data-cta="estimate">Get a Free Estimate</a>
+      <a href={contact.phone.tel} data-cta="call" class="btn tap btn-lg btn-outline border-primary-content/60 text-primary-content hover:bg-primary-content hover:text-primary hover:border-primary-content">Call {contact.phone.display}</a>
+      <a href="/gallery/" class="btn tap btn-lg btn-outline border-primary-content/60 text-primary-content hover:bg-primary-content hover:text-primary hover:border-primary-content">See our work</a>
+    </div>
+  </div>
+</section>

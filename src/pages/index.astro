@@ -1,0 +1,68 @@
+---
+import DefaultLayout from "@layouts/DefaultLayout.astro";
+import HomeHero from "@components/HomeHero.astro";
+import Schema from "@components/Schema.astro";
+import ServicesOverview from "@components/ServicesOverview.astro";
+import WorkPreview from "@components/WorkPreview.astro";
+import Testimonials from "@components/Testimonials.astro";
+import ServiceArea from "@components/ServiceArea.astro";
+import FreeEstimateCTA from "@components/FreeEstimateCTA.astro";
+import FAQSection from "@components/FAQSection.astro";
+import EstimateCalculator from "@components/EstimateCalculator.astro";
+import { services } from "@data/services";
+import { reviews } from "@data/reviews";
+import { serviceCities } from "@data/serviceArea";
+import { faqs } from "@data/faqs";
+import { estimateServices } from "@data/estimator";
+import { buildLocalBusinessSchema } from "@utils/schema";
+import { shareImageUrl } from "@utils/shareImage";
+import ownerPhoto from "@assets/images/owner-photo.png";
+
+// This page is .astro (not .mdx with a frontmatter `layout:`) because frontmatter
+// layouts do not receive named slots: a slot="head" block there is silently dropped.
+
+const localBusinessSchema = buildLocalBusinessSchema();
+
+const faqSchema = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faqs.map((faq) => ({
+    "@type": "Question",
+    name: faq.question,
+    acceptedAnswer: {
+      "@type": "Answer",
+      text: faq.answer,
+    },
+  })),
+};
+---
+
+<DefaultLayout
+  title="Land Clearing & Excavation, Lakeland FL"
+  description="Imagine Land Works provides land clearing, excavation, and site preparation in Lakeland and Polk County, FL. Insured. Free estimates."
+  image={await shareImageUrl(ownerPhoto)}
+  imageAlt="Seth, owner of Imagine Land Works, on a CAT compact track loader"
+>
+  <Schema slot="head" schema={localBusinessSchema} />
+  <Schema slot="head" schema={faqSchema} />
+
+  <HomeHero
+    title="Land Clearing & Excavation in Lakeland, FL"
+    description="We clear overgrown property, prepare building sites and handle excavation projects throughout Polk County and Central Florida."
+    facts="Locally owned by Seth. Insured. Free estimates."
+  />
+  <ServicesOverview
+    services={services}
+    seeAlso="Clearing a house lot or an overgrown property? See [land clearing in Lakeland](/services/land-clearing/)."
+  />
+  <WorkPreview />
+  <Testimonials reviews={reviews} />
+  <EstimateCalculator services={estimateServices} ctaHref="/book/" plannerHint />
+  <ServiceArea
+    cities={serviceCities}
+    ctaLabel="See All Areas We Serve"
+    ctaHref="/service-area/"
+  />
+  <FAQSection faqs={faqs} />
+  <FreeEstimateCTA body="Tell us about the lot, the brush or the dig, and we'll give you a written estimate." />
+</DefaultLayout>

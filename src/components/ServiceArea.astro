@@ -1,0 +1,77 @@
+---
+import { faLocationDot } from "@fortawesome/free-solid-svg-icons";
+import { iconFromDef } from "@utils/icons";
+import type { ServiceCity } from "@data/serviceArea";
+import ServiceAreaMap from "@components/ServiceAreaMap.astro";
+import SectionHeader from "@components/SectionHeader.astro";
+import ZipChecker from "@components/ZipChecker.astro";
+
+interface Props {
+  cities: ServiceCity[];
+  ctaLabel?: string;
+  ctaHref?: string;
+}
+
+const { cities, ctaLabel, ctaHref } = Astro.props;
+
+const pinSvg = iconFromDef(faLocationDot, "size-4 shrink-0 mt-0.5");
+---
+
+<section class="bg-base-200 section-y">
+  <div class="container mx-auto px-6">
+    <div class="flex flex-col lg:flex-row items-center gap-8 lg:gap-16">
+
+      <div class="w-full lg:w-1/2 flex flex-col gap-6">
+
+        <SectionHeader
+          title="Where We Work"
+          intro="We're based in Lakeland and work throughout Polk County. Outside these areas, it depends on the size of the job."
+          class="mb-0! md:mb-0!"
+        />
+
+        <!-- ZIP code checker -->
+        <ZipChecker />
+
+        <!-- City list -->
+        <ul class="grid grid-cols-2 gap-3">
+          {cities.map((city) => (
+            <li class="relative flex items-start gap-2.5">
+              <span class="text-accent-text mt-0.5">
+                <Fragment set:html={pinSvg} />
+              </span>
+              <div class="leading-tight">
+                <a
+                  href={`/service-area/${city.slug}/`}
+                  class="font-heading text-primary text-base hover:text-secondary transition-colors duration-150 no-underline after:absolute after:inset-x-0 after:-inset-y-1"
+                >
+                  {city.name}
+                </a>
+                {city.county && (
+                  <span class="block text-base-content/70 text-sm">
+                    {city.county}
+                  </span>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+
+        <!-- CTA -->
+        {ctaLabel && ctaHref && (
+          <div class="pt-2">
+            <a href={ctaHref} class="btn tap btn-outline btn-primary">
+              {ctaLabel}
+            </a>
+          </div>
+        )}
+
+      </div>
+
+      <!-- Interactive Leaflet map -->
+      <div class="w-full lg:w-1/2 flex justify-center items-stretch">
+        <ServiceAreaMap cities={cities} class="w-full" />
+      </div>
+
+    </div>
+  </div>
+</section>

@@ -1,0 +1,232 @@
+---
+import { Image, getImage } from "astro:assets";
+import type { GalleryItem } from "@data/gallery";
+import BeforeAfterSlider from "@components/BeforeAfterSlider.astro";
+import { resolveServiceImage } from "@utils/images";
+import { resolveVideo } from "@utils/videos";
+
+interface Props {
+  items: GalleryItem[];
+  /** Filter options as { slug, label }. Hidden when fewer than two are given. */
+  categories?: { slug: string; label: string }[];
+}
+
+const { items, categories = [] } = Astro.props;
+
+// Photo and video tiles are links to the full file; the script opens them in the lightbox
+// instead, so they still work without it. Before/after tiles are already
+// fully interactive (drag-to-compare) directly in the grid.
+const resolvedTiles = await Promise.all(
+  items.map(async (item) => {
+    if (item.kind === "before-after") return { item, photo: undefined, meta: undefined, full: undefined };
+    const photo = item.kind === "video" ? item.poster : item.photo;
+    const video = item.kind === "video" ? resolveVideo(item.src) : undefined;
+    const meta = resolveServiceImage(photo.src);
+    const full = meta ? await getImage({ src: meta, width: 1600, format: "webp" }) : undefined;
+    return { item, photo, video, meta, full };
+  }),
+);
+// A photo whose file can't be resolved is dropped rather than shown as an empty tile.
+const tiles = resolvedTiles.filter(({ item, meta, full }) => item.kind === "before-after" || (meta && full));
+---
+
+<section class="bg-base-100 pt-4 pb-12 md:pb-20">
+  <div class="container mx-auto px-6">
+
+    <!-- The filter needs JavaScript. Its space is kept until the script runs, so the photos don't jump. -->
+    <noscript><style is:inline>[data-gallery-filter] { display: none; }</style></noscript>
+    {categories.length > 1 && (
+      <fieldset class="relative min-w-0 -mx-6 mb-6 flex gap-2 overflow-x-auto px-6 py-1 max-sm:mask-r-from-85% sm:mx-0 sm:flex-wrap sm:px-0 invisible" data-gallery-filter>
+        <legend class="sr-only">Filter projects by service</legend>
+        {[{ slug: "all", label: "All" }, ...categories].map((c, i) => (
+          <label class="gallery-chip shrink-0 btn tap btn-sm btn-outline btn-primary has-checked:bg-primary has-checked:text-primary-content has-focus-visible:outline-2 has-focus-visible:outline-offset-2">
+            <input type="radio" name="gallery-category" value={c.slug} class="sr-only" checked={i === 0} />
+            {c.label}
+          </label>
+        ))}
+      </fieldset>
+    )}
+
+    <div class="grid grid-cols-1 items-start sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      {tiles.map(({ item, photo, video, meta, full }, i) => (
+        photo && meta && full ? (
+          <a
+            href={video ?? full.src}
+            class="block overflow-hidden rounded-box cursor-zoom-in relative bg-base-300 hover:not-focus-visible:outline-3 hover:not-focus-visible:outline-offset-2 hover:not-focus-visible:outline-accent"
+            data-gallery-tile
+            data-category={item.category}
+            data-full={full.src}
+            data-video={video}
+            data-alt={photo.alt}
+            data-caption={item.caption ?? ""}
+          >
+            <Image
+              src={meta}
+              alt={video ? `Play video: ${photo.alt}` : photo.alt}
+              width={1000}
+              widths={[400, 640, 800, 1000]}
+              quality={50}
+              sizes="(min-width: 1024px) 380px, (min-width: 640px) 45vw, calc(100vw - 3rem)"
+              class="w-full aspect-4/3 object-cover"
+              priority={i === 0}
+            />
+            {video && (
+              <span class="absolute inset-0 grid place-items-center pointer-events-none" aria-hidden="true">
+                <span class="grid place-items-center size-16 rounded-full bg-primary/85 text-primary-content">
+                  <svg class="size-7 translate-x-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z" /></svg>
+                </span>
+              </span>
+            )}
+            {item.caption && (
+              <span class="absolute left-3 bottom-3 rounded-field bg-primary/85 text-primary-content text-xs font-heading uppercase tracking-wider px-2.5 py-1">
+                {item.caption}
+              </span>
+            )}
+          </a>
+        ) : item.kind === "before-after" ? (
+          <div class="sm:col-span-2 lg:col-span-1" data-gallery-tile data-category={item.category}>
+            <BeforeAfterSlider
+              before={item.before}
+              after={item.after}
+              caption={item.caption}
+            />
+          </div>
+        ) : null
+      ))}
+    </div>
+
+    <!-- Tells screen readers what the filter did -->
+    <p class="sr-only" role="status" data-gallery-status></p>
+    <p class="text-center text-base-content/70 mt-8 hidden" data-gallery-empty>No projects match that filter yet.</p>
+
+  </div>
+</section>
+
+<script>
+  import { explainVideoFailure } from "@utils/videoFallback";
+
+  const dialog = document.getElementById("gallery-lightbox") as HTMLDialogElement | null;
+  const stage = document.getElementById("lightbox-stage");
+  const caption = document.getElementById("lightbox-caption");
+  const counter = document.getElementById("lightbox-counter");
+  const prevBtn = document.getElementById("lightbox-prev");
+  const nextBtn = document.getElementById("lightbox-next");
+  const tiles = Array.from(document.querySelectorAll<HTMLElement>("[data-gallery-tile]"));
+  const filter = document.querySelector<HTMLElement>("[data-gallery-filter]");
+  const empty = document.querySelector<HTMLElement>("[data-gallery-empty]");
+  const status = document.querySelector<HTMLElement>("[data-gallery-status]");
+  let current = 0;
+  let opener: HTMLElement | undefined;
+
+  const visibleTiles = () =>
+    tiles.filter((t) => !t.hidden && t.dataset.full) as HTMLElement[];
+
+  function render(i: number) {
+    const list = visibleTiles();
+    if (!list.length || !stage) return;
+    current = ((i % list.length) + list.length) % list.length;
+    const t = list[current];
+    if (t.dataset.video) {
+      const video = document.createElement("video");
+      explainVideoFailure(video);
+      video.src = t.dataset.video;
+      video.poster = t.dataset.full ?? "";
+      video.setAttribute("aria-label", t.dataset.alt ?? "");
+      video.controls = true;
+      video.muted = true;
+      video.playsInline = true;
+      video.className = "h-[65vh] max-w-full aspect-9/16 rounded-lg object-contain mx-auto";
+      stage.replaceChildren(video);
+      // The visitor chose this video, so start it; browsers that refuse still show the controls.
+      video.play().catch(() => {});
+    } else {
+      const img = document.createElement("img");
+      img.src = t.dataset.full ?? "";
+      img.alt = t.dataset.alt ?? "";
+      img.onerror = () => {
+        if (caption && img.isConnected) caption.textContent = "This photo didn't load. Check your connection and try again.";
+      };
+      img.className = "max-h-[65vh] rounded-lg object-contain mx-auto";
+      stage.replaceChildren(img);
+    }
+    if (caption) caption.textContent = t.dataset.caption ?? "";
+    if (counter) counter.textContent = list.length > 1 ? `${current + 1} of ${list.length}` : "";
+    // Nothing to step through with a single photo.
+    if (prevBtn) prevBtn.hidden = list.length < 2;
+    if (nextBtn) nextBtn.hidden = list.length < 2;
+  }
+
+  const focusInside = () => {
+    if (dialog?.open && !dialog.contains(document.activeElement)) dialog.querySelector("button")?.focus();
+  };
+
+  tiles.forEach((tile) => {
+    if (!tile.dataset.full || !dialog?.showModal) return;
+    tile.setAttribute("aria-haspopup", "dialog");
+    tile.addEventListener("click", (e) => {
+      // Leave "open in a new tab" and similar to the browser.
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      opener = tile;
+      render(visibleTiles().indexOf(tile));
+      dialog.showModal();
+      // Safari can leave focus on the page behind. Tried again once the viewer has been drawn.
+      focusInside();
+      requestAnimationFrame(focusInside);
+    });
+  });
+
+  prevBtn?.addEventListener("click", () => render(current - 1));
+  nextBtn?.addEventListener("click", () => render(current + 1));
+  // Stop a video at once; clear the stage once the viewer has faded out (unless it was reopened).
+  dialog?.addEventListener("close", () => {
+    stage?.querySelector("video")?.pause();
+    // Safari does not focus a link when it is clicked, so the browser may not return there itself.
+    opener?.focus({ preventScroll: true });
+    window.setTimeout(() => {
+      if (dialog.open) return;
+      stage?.replaceChildren();
+      // A browser that draws slowly may still be fading: end it, so the viewer is really gone.
+      dialog.getAnimations({ subtree: true }).forEach((fade) => fade.finish());
+    }, 300);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!dialog?.open) return;
+    // Arrow keys seek inside a focused video.
+    if (e.target instanceof HTMLVideoElement) return;
+    if (e.key === "ArrowLeft") render(current - 1);
+    if (e.key === "ArrowRight") render(current + 1);
+  });
+
+  // Category filter — progressive enhancement: without JS every tile stays visible.
+  function applyFilter(slug: string) {
+    let shown = 0;
+    tiles.forEach((tile) => {
+      const match = slug === "all" || tile.dataset.category === slug;
+      tile.hidden = !match;
+      if (match) shown++;
+    });
+    empty?.classList.toggle("hidden", shown > 0);
+  }
+
+  if (filter) {
+    filter.classList.remove("invisible");
+    const radios = Array.from(filter.querySelectorAll<HTMLInputElement>("input[type=radio]"));
+    const fromHash = decodeURIComponent(location.hash.replace(/^#/, ""));
+    const initial = radios.find((r) => r.value === fromHash);
+    if (initial) {
+      initial.checked = true;
+      // On phones the chips scroll sideways: bring the chosen one into the row.
+      filter.scrollLeft = (initial.closest("label")?.offsetLeft ?? 0) - 24;
+    }
+    applyFilter(initial ? initial.value : "all");
+    radios.forEach((r) =>
+      r.addEventListener("change", () => {
+        applyFilter(r.value);
+        const n = tiles.filter((t) => !t.hidden).length;
+        if (status) status.textContent = `Showing ${n} ${n === 1 ? "item" : "items"}.`;
+        history.replaceState(null, "", r.value === "all" ? location.pathname : `#${r.value}`);
+      }),
+    );
+  }
+</script>

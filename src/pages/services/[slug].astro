@@ -1,0 +1,207 @@
+---
+import DefaultLayout from "@layouts/DefaultLayout.astro";
+import ServiceHero from "@components/services/ServiceHero.astro";
+import Breadcrumb from "@components/services/Breadcrumb.astro";
+import ServiceProcess from "@components/services/ServiceProcess.astro";
+import BeforeAfterGrid from "@components/services/BeforeAfterGrid.astro";
+import PhotoGallery from "@components/services/PhotoGallery.astro";
+import ServiceVideos from "@components/services/ServiceVideos.astro";
+import RelatedServices from "@components/services/RelatedServices.astro";
+import Testimonials from "@components/Testimonials.astro";
+import ServiceArea from "@components/ServiceArea.astro";
+import ProjectCard from "@components/projects/ProjectCard.astro";
+import { publishedProjects } from "@utils/siteProjects";
+import FreeEstimateCTA from "@components/FreeEstimateCTA.astro";
+import RelatedArticles from "@components/RelatedArticles.astro";
+import SectionHeader from "@components/SectionHeader.astro";
+import FAQSection from "@components/FAQSection.astro";
+import Schema from "@components/Schema.astro";
+import { serviceSections } from "@data/serviceSections";
+import { reviews } from "@data/reviews";
+import { serviceCities } from "@data/serviceArea";
+import { buildBreadcrumbSchema, buildLocalBusinessSchema, SITE_URL } from "@utils/schema";
+import PricingRange from "@components/services/PricingRange.astro";
+import { getEstimateService } from "@data/estimator";
+import SeeAlso from "@components/SeeAlso.astro";
+import { ESTIMATE_DISCLAIMER } from "@utils/estimate";
+import { getResources } from "@utils/resourceCollection";
+import { getResourcesForService } from "@utils/resources";
+import { resolveServiceImage } from "@utils/images";
+import { shareImageUrl } from "@utils/shareImage";
+
+export function getStaticPaths() {
+  return serviceSections.map((service) => ({
+    params: { slug: service.anchor },
+    props: { service },
+  }));
+}
+
+const { service } = Astro.props;
+// Dollar figures come only from owner-approved rates in estimator.ts.
+const estimate = getEstimateService(service.anchor);
+const pricing =
+  estimate?.pricingStatus === "approved"
+    ? {
+        low: estimate.ratePerAcreLow,
+        high: estimate.ratePerAcreHigh,
+        unit: "per acre",
+        minimum: estimate.minLow > 0 ? { low: estimate.minLow, high: estimate.minHigh } : undefined,
+        note: ESTIMATE_DISCLAIMER,
+      }
+    : null;
+// One review, the closest match we have: tree removal, fallen trees, or (elsewhere) storm cleanup
+// and a driveway. Add a match here when a customer reviews another service.
+const reviewer = ({ "tree-work": "Dave Fuhrmann", "land-clearing": "Maya Shapiro" } as Record<string, string>)[service.anchor] ?? "Florida Boy";
+const review = reviews.find((r) => r.name === reviewer) ?? reviews[0]!;
+const relatedProjects = publishedProjects.filter(
+  (p) => p.category === service.anchor || p.services?.includes(service.anchor),
+);
+
+const articles = getResourcesForService(service.anchor, await getResources());
+
+// Share a real job photo when the service has one; otherwise SEO.astro uses the default image.
+const sharePhoto = service.sharePhoto ?? service.galleryPhotos?.[0];
+const sharePhotoMeta = resolveServiceImage(sharePhoto?.src);
+const share = sharePhoto && sharePhotoMeta
+  ? { image: await shareImageUrl(sharePhotoMeta), imageAlt: sharePhoto.alt }
+  : {};
+
+const faqSchema = service.faqs.length > 0
+  ? {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: service.faqs.map((faq) => ({
+        "@type": "Question",
+        name: faq.question,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: faq.answer,
+        },
+      })),
+    }
+  : null;
+
+const { "@context": _ctx, ...businessNode } = buildLocalBusinessSchema();
+
+const serviceSchema = {
+  "@context": "https://schema.org",
+  "@type": "Service",
+  name: service.title,
+  description: service.description,
+  serviceType: service.title,
+  provider: businessNode,
+  areaServed: serviceCities.filter((city) => city.showOnMap !== false).map((city) => ({
+    "@type": "City",
+    name: city.name,
+  })),
+};
+
+const breadcrumbSchema = buildBreadcrumbSchema([
+  { name: "Home",     item: `${SITE_URL}/` },
+  { name: "Services", item: `${SITE_URL}/services/` },
+  { name: service.title, item: `${SITE_URL}/services/${service.anchor}/` },
+]);
+---
+
+<DefaultLayout title={service.seoTitle} description={service.seoDescription} {...share}>
+  <Schema slot="head" schema={serviceSchema} />
+  <Schema slot="head" schema={breadcrumbSchema} />
+  {faqSchema && <Schema slot="head" schema={faqSchema} />}
+
+  <ServiceHero
+    title={`${service.title} in Lakeland, FL`}
+    description={service.description}
+    photo={service.hero}
+  />
+
+  <Breadcrumb
+    items={[
+      { label: "Home", href: "/" },
+      { label: "Services", href: "/services/" },
+      { label: service.title },
+    ]}
+  />
+
+  <!-- What the project may include -->
+  <section class="bg-base-100 section-y">
+    <div class="container mx-auto px-6">
+      <SectionHeader title="What Your Project May Include" />
+      <ul class="grid gap-x-12 gap-y-4 md:grid-cols-2">
+        {service.capabilities.map((item) => (
+          <li class="flex items-start gap-4 text-base-content/80">
+            <span class="mt-2 size-2.5 rounded-full bg-secondary shrink-0"></span>
+            <span class="text-lg leading-relaxed">{item}</span>
+          </li>
+        ))}
+      </ul>
+      {["land-clearing", "excavation", "site-preparation"].includes(service.anchor) && (
+        <p class="mt-8 mb-0"><a href="/about/#equipment" class="tap inline-flex items-center text-primary underline underline-offset-4 hover:no-underline">See the equipment we use</a></p>
+      )}
+      {service.seeAlso && !pricing && <SeeAlso text={service.seeAlso} />}
+    </div>
+  </section>
+
+  {pricing && (
+    <PricingRange {...pricing} serviceName={service.title} slug={service.anchor}>
+      {service.seeAlso && <SeeAlso text={service.seeAlso} />}
+    </PricingRange>
+  )}
+
+  <ServiceProcess steps={service.processSteps} />
+
+  <PhotoGallery
+    photos={service.galleryPhotos}
+    serviceName={service.title}
+    ctaLabel="View Full Gallery"
+    ctaHref="/gallery/"
+  />
+
+  {service.videos && <ServiceVideos videos={service.videos} />}
+
+  {service.beforeAfterPhotos && (
+    <BeforeAfterGrid pairs={service.beforeAfterPhotos} serviceName={service.title} />
+  )}
+
+  {relatedProjects.length > 0 && (
+    <section class="bg-base-200 section-y">
+      <div class="container mx-auto px-6 max-w-6xl">
+        <h2 class="text-primary font-heading text-center mb-10">{service.title} Projects</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {relatedProjects.map((project) => <ProjectCard project={project} />)}
+        </div>
+      </div>
+    </section>
+  )}
+
+  {service.anchor === "lawn-care" && (
+    <section class="bg-base-100 py-10">
+      <p class="text-center text-lg text-base-content/80 px-6">
+        Looking for ongoing service? See our <a href="/maintenance-plans/" class="underline text-primary font-bold">lawn maintenance plans</a>.
+      </p>
+    </section>
+  )}
+
+  <Testimonials reviews={[review]} />
+
+  <ServiceArea
+    cities={serviceCities}
+    ctaLabel="See All Areas We Serve"
+    ctaHref="/service-area/"
+  />
+
+  {service.faqs.length > 0 && (
+    <FAQSection faqs={service.faqs} />
+  )}
+
+  <RelatedArticles articles={articles} heading="Helpful Guides" background="base-100" />
+
+  <RelatedServices
+    relatedSlugs={service.relatedServices}
+    allServices={serviceSections}
+  />
+
+  <FreeEstimateCTA
+    headline={`Get a Free ${service.title} Estimate`}
+    body={`We'll look at the property and give you a written estimate for your ${service.title.toLowerCase()} project. No obligation.`}
+  />
+</DefaultLayout>

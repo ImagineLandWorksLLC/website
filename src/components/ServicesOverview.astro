@@ -1,0 +1,122 @@
+---
+// Services on the home and city pages: the three main ones with a real photo, the rest as a
+// compact list, in the order they are passed in.
+import { Image } from "astro:assets";
+import type { Service } from "@data/services";
+import { iconSvg } from "@utils/icons";
+import { resolveServiceImage } from "@utils/images";
+import SectionHeader from "@components/SectionHeader.astro";
+import SeeAlso from "@components/SeeAlso.astro";
+
+interface Props {
+  services: Service[];
+  title?: string;
+  /** One line of links under the cards. */
+  seeAlso?: string;
+}
+
+const { services, title = "What We Do", seeAlso } = Astro.props;
+
+const leads = services
+  .filter((s) => s.featured && s.leadPhoto)
+  .map((s) => ({ ...s, photo: s.leadPhoto!, meta: resolveServiceImage(s.leadPhoto!.src) }));
+for (const s of leads) if (!s.meta) throw new Error(`services.ts: missing photo ${s.photo.src}`);
+const rest = services.filter((s) => !leads.some((l) => l.anchor === s.anchor));
+---
+
+<section class="bg-base-100 section-y">
+  <div class="container mx-auto px-6">
+    <SectionHeader title={title} />
+
+    <ul class="grid grid-cols-1 lg:grid-cols-2 gap-5" role="list">
+      {leads.map((service, i) => (
+        <li class:list={[i === 0 && "lg:row-span-2"]}>
+          <!-- The title is the link, stretched over the card, so its name stays short for screen readers. -->
+          <div
+            class:list={[
+              "service-card group relative flex h-full flex-col rounded-box border border-base-300 bg-base-100 transition-shadow duration-(--motion-hover) hover:shadow-lg has-[a:focus-visible]:shadow-lg",
+              i > 0 && "sm:flex-row",
+            ]}
+          >
+            <div class:list={["relative shrink-0 bg-base-300", i === 0 ? "lg:grow lg:basis-0" : "sm:w-2/5"]}>
+              <Image
+                src={service.meta!}
+                alt={service.photo.alt}
+                width={1200}
+                widths={[400, 640, 900, 1200]}
+                sizes={
+                  i === 0
+                    ? "(min-width: 1024px) 50vw, calc(100vw - 3rem)"
+                    : "(min-width: 1024px) 20vw, (min-width: 640px) 40vw, calc(100vw - 3rem)"
+                }
+                quality={50}
+                class:list={["w-full object-cover", i === 0 ? "aspect-2/1 lg:aspect-auto lg:h-full" : "aspect-2/1 sm:aspect-auto sm:h-full"]}
+                style={service.photo.position && `object-position: ${service.photo.position}`}
+                loading="lazy"
+              />
+              <p class="absolute left-0 bottom-0 mb-0 max-w-full rounded-tr-field bg-primary/90 px-3 py-1.5 text-sm leading-snug text-primary-content">
+                {service.photo.caption}
+              </p>
+            </div>
+            <div class="flex flex-col p-5 md:p-6">
+              <h3 class="text-2xl text-primary mb-2">
+                <a href={`/services/${service.anchor}/`} class="rounded-field after:absolute after:inset-0 after:z-2 after:rounded-box">{service.title}</a>
+              </h3>
+              <p class="mb-0 text-base-content/80 leading-relaxed">{service.description}</p>
+              <span aria-hidden="true" class="mt-4 inline-flex items-center gap-2 font-heading tracking-wide text-secondary">
+                See {service.title.toLowerCase()}
+                <span class="transition-[translate] duration-(--motion-hover) motion-safe:group-hover:translate-x-[3px] motion-safe:group-has-[a:focus-visible]:translate-x-[3px]">
+                  <Fragment set:html={iconSvg("arrow-right", "size-3.5")} />
+                </span>
+              </span>
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
+
+    {seeAlso && <SeeAlso text={seeAlso} />}
+
+    <h3 class="text-xl text-primary mt-10 mb-2">We also do</h3>
+    <ul class="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3" role="list">
+      {rest.map((service) => (
+        <li class="border-b border-base-300">
+          <a
+            href={`/services/${service.anchor}/`}
+            class="tap flex items-center gap-3 py-2.5 text-lg text-primary underline-offset-4 hover:underline"
+          >
+            <span class="text-accent-text"><Fragment set:html={iconSvg(service.icon, "size-5")} /></span>
+            {service.title}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  /* Brown rule along the top edge on hover and focus. The card clips it, so its ends follow the
+     rounded corners; isolation keeps that clipping in Safari while the rule grows. */
+  .service-card {
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .service-card::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 auto;
+    height: 4px;
+    background: var(--color-accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform var(--motion-hover) ease-out;
+  }
+  .service-card:hover::before,
+  .service-card:has(a:focus-visible)::before {
+    transform: scaleX(1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .service-card::before { transition: none; }
+  }
+</style>

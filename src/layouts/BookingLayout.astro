@@ -1,0 +1,26 @@
+---
+import BaseLayout from "@layouts/BaseLayout.astro";
+import Navbar from "@components/NavBar.astro";
+import NavFooter from "@components/NavFooter.astro";
+import type { PageFrontmatter } from "@components/SEO.astro";
+
+type Props = PageFrontmatter;
+
+const props = Astro.props.frontmatter ?? Astro.props;
+const { title, description, image, canonical, noindex } = props;
+---
+
+<BaseLayout title={title} description={description} image={image} canonical={canonical} noindex={noindex}>
+  <!-- Warm up the Jobber form's origins (both already allowed by the CSP in netlify.toml). -->
+  <link slot="head" rel="preconnect" href="https://d3ey4dbjkt2f6s.cloudfront.net" crossorigin />
+  <link slot="head" rel="preconnect" href="https://clienthub.getjobber.com" />
+  <div class="flex flex-col min-h-screen">
+    <header class="sticky top-0 z-50">
+      <Navbar />
+    </header>
+    <main id="main-content" class="flex-1">
+      <slot />
+    </main>
+    <NavFooter />
+  </div>
+</BaseLayout>

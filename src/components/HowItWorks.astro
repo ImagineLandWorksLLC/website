@@ -1,0 +1,174 @@
+---
+import type { ProcessStep } from "@data/processSteps";
+import { iconSvg } from "@utils/icons";
+import SectionHeader from "@components/SectionHeader.astro";
+
+interface Props {
+  steps: ProcessStep[];
+}
+
+const { steps } = Astro.props;
+
+const trackerSvg = iconSvg("tractor", "size-4");
+---
+
+<section class="bg-base-200 section-y">
+  <div class="container mx-auto px-6">
+
+    <SectionHeader
+      title="How It Works"
+    />
+
+    <!-- Steps -->
+    <div class="relative" id="hiw-track">
+
+      <!-- Connector line (lg desktop only), from the centre of the first icon to the centre of the
+           last: four columns with three 1.5rem gaps between them. The tractor sits at the end of a
+           rail as wide as the line, and the rail slides in from the left, so the tractor is always
+           in place after a resize and never widens the page. -->
+      <div
+        aria-hidden="true"
+        class="hiw-line hidden lg:block absolute top-10 inset-x-[calc((100%-4.5rem)/8)] h-0.5 bg-base-300 z-0"
+      >
+        <div id="hiw-fill" class="hiw-fill h-full bg-secondary origin-left"></div>
+        <div class="hiw-rail absolute inset-0">
+          <div id="hiw-marker" class="hiw-marker">
+            <Fragment set:html={trackerSvg} />
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 lg:gap-6">
+        {steps.map((step) => (
+          <div class="hiw-step relative flex flex-col items-center text-center z-10">
+
+            <!-- Icon circle -->
+            <div
+              class="hiw-icon w-20 h-20 rounded-full bg-primary flex items-center justify-center
+                     text-primary-content mb-6 ring-4 ring-base-100 shadow-sm"
+            >
+              <Fragment set:html={iconSvg(step.icon, "size-8")} />
+            </div>
+
+            <!-- Step label -->
+            <span class="font-heading text-secondary text-sm uppercase tracking-widest mb-1">
+              Step {step.number}
+            </span>
+
+            <!-- Title -->
+            <h3 class="text-2xl text-primary uppercase mb-3">
+              {step.title}
+            </h3>
+
+            <!-- Description -->
+            <p class="text-base-content/70 text-sm leading-relaxed max-w-60">
+              {step.description}
+            </p>
+
+          </div>
+        ))}
+      </div>
+
+    </div>
+
+  </div>
+</section>
+
+<style>
+  .hiw-icon {
+    transition: box-shadow var(--motion-panel) ease-out;
+  }
+
+  .hiw-step.is-active .hiw-icon {
+    box-shadow: 0 0 0 4px var(--color-secondary);
+  }
+
+  .hiw-fill {
+    transform: scaleX(0);
+  }
+  .hiw-rail {
+    translate: -100%;
+  }
+  .hiw-line.is-done .hiw-fill {
+    transform: none;
+  }
+  .hiw-line.is-done .hiw-rail {
+    translate: none;
+  }
+
+  .hiw-marker {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    width: 32px;
+    height: 32px;
+    border-radius: 9999px;
+    background: var(--color-secondary);
+    color: var(--color-secondary-content);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+    translate: 50% -50%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .hiw-fill {
+      transition: transform var(--motion-travel) ease-in-out;
+    }
+    .hiw-rail {
+      transition: translate var(--motion-travel) ease-in-out;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hiw-icon {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  // Steps light up as they scroll into view: one by one when stacked, all at once in a row,
+  // where the tractor also drives along the line. The finished state is the default without
+  // IntersectionObserver or with reduced motion.
+  const track = document.querySelector<HTMLElement>("#hiw-track");
+  if (track) {
+    const steps = [...track.querySelectorAll<HTMLElement>(".hiw-step")];
+    const line = track.querySelector<HTMLElement>(".hiw-line");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    const finish = () => {
+      steps.forEach((el) => el.classList.add("is-active"));
+      line?.classList.add("is-done");
+    };
+
+    if (reducedMotion.matches || !("IntersectionObserver" in window)) {
+      finish();
+    } else {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            // A fast scroll can skip steps: light every step up to this one.
+            const reached = steps.indexOf(entry.target as HTMLElement);
+            steps.slice(0, reached + 1).forEach((el) => el.classList.add("is-active"));
+            if (reached === steps.length - 1) {
+              line?.classList.add("is-done");
+              observer.disconnect();
+            }
+          }
+        },
+        { rootMargin: "0px 0px -30% 0px", threshold: 0.4 },
+      );
+      steps.forEach((el) => observer.observe(el));
+
+      // Reduced motion turned on while the page is open: go straight to the end.
+      reducedMotion.addEventListener("change", () => {
+        if (!reducedMotion.matches) return;
+        observer.disconnect();
+        finish();
+        track.getAnimations({ subtree: true }).forEach((trip) => trip.finish());
+      });
+    }
+  }
+</script>

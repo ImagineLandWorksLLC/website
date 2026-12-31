@@ -1,0 +1,32 @@
+---
+// Shared section heading and optional intro.
+// - tone: "dark" on forest bands (light text).
+// Put extra content in the default slot; it renders under the intro.
+interface Props {
+  title: string;
+  intro?: string;
+  tone?: "light" | "dark";
+  class?: string;
+}
+
+const { title, intro, tone = "light", class: className } = Astro.props;
+---
+
+<div class:list={["mb-8 md:mb-10 max-w-3xl", className]}>
+  <h2 class:list={[tone === "dark" ? "text-primary-content" : "text-primary", "mb-0"]}>
+    {title}
+  </h2>
+  {
+    intro && (
+      <p
+        class:list={[
+          "mt-3 text-lg leading-relaxed mb-0",
+          tone === "dark" ? "text-primary-content/85" : "text-base-content/75",
+        ]}
+      >
+        {intro}
+      </p>
+    )
+  }
+  <slot />
+</div>

@@ -1,0 +1,49 @@
+---
+// Home hero: Seth and the CAT, what we do and where, then how to reach us. Keep the facts line
+// to what is on record (docs/OWNER-DECISIONS.md): no ratings, counts or guarantees.
+import { faPhone } from "@fortawesome/free-solid-svg-icons";
+import { iconFromDef } from "@utils/icons";
+import { contact } from "@data/contact";
+import heroImg from "@assets/images/owner-photo.png";
+import HeroPhoto from "@components/HeroPhoto.astro";
+
+interface Props {
+  title: string;
+  description: string;
+  facts: string;
+}
+
+const { title, description, facts } = Astro.props;
+---
+
+<section class="relative isolate overflow-hidden bg-primary text-primary-content">
+  <HeroPhoto
+    src={heroImg}
+    alt="Seth, owner of Imagine Land Works, on a CAT 259D3 compact track loader"
+    position="60% 30%"
+    desktopPosition="65% 35%"
+  />
+
+  <div class="container mx-auto px-6">
+    <div class="flex flex-col justify-center pt-4 pb-10 lg:max-w-[min(36rem,42%)] lg:min-h-[36rem] lg:py-16">
+      <h1 class="text-primary-content mb-4 lg:text-[clamp(3rem,4.4vw,4rem)]">{title}</h1>
+      <p class="text-lg leading-relaxed text-primary-content/90 mb-0">{description}</p>
+
+      <div class="flex flex-wrap gap-3 mt-6" data-hero-actions>
+        <a href="/book/" class="btn tap btn-brand btn-lg" data-cta="estimate">Get a Free Estimate</a>
+        <a
+          href={contact.phone.tel}
+          class="btn tap btn-lg btn-outline border-primary-content/70 text-primary-content hover:bg-primary-content hover:text-primary hover:border-primary-content"
+          data-cta="call"
+        >
+          <Fragment set:html={iconFromDef(faPhone, "size-4")} />
+          Call {contact.phone.display}
+        </a>
+      </div>
+      <p class="mt-3 mb-0">
+        <a href="#estimate" class="tap inline-flex items-center text-lg font-semibold underline underline-offset-4 hover:no-underline">Get a ballpark price</a>
+      </p>
+      <p class="mt-3 mb-0 text-primary-content/85">{facts}</p>
+    </div>
+  </div>
+</section>

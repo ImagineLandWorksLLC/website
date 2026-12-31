@@ -1,0 +1,39 @@
+---
+interface Props {
+  low: number;
+  high: number;
+  unit: string;
+  note: string;
+  serviceName: string;
+  /** Opens the calculator on this service. */
+  slug: string;
+  /** Owner-approved minimum project charge range, if one applies. */
+  minimum?: { low: number; high: number };
+  ctaHref?: string;
+}
+
+const { low, high, unit, note, serviceName, slug, minimum, ctaHref = "/book/" } = Astro.props;
+
+const format = (n: number) => `$${n.toLocaleString("en-US")}`;
+---
+
+<section class="bg-base-200 section-y">
+  <div class="container mx-auto px-6">
+    <h2 class="text-primary mb-4">What {serviceName} Typically Costs</h2>
+    <p class="font-heading text-(length:--text-price) leading-tight text-primary mb-2">
+      {format(low)}&ndash;{format(high)}{" "}
+      <span class="text-lg text-base-content/70 font-body">{unit}</span>
+    </p>
+    {minimum && (
+      <p class="text-base-content/80 mt-2">
+        Minimum project charge: {format(minimum.low)}&ndash;{format(minimum.high)}
+      </p>
+    )}
+    <p class="text-base-content/70 text-sm max-w-3xl mt-4">{note}</p>
+    <div class="flex flex-col sm:flex-row gap-3 mt-6">
+      <a href={ctaHref} class="btn tap btn-brand btn-lg" data-cta="estimate">Get a Free Estimate</a>
+      <a href={`/?service=${slug}#estimate`} class="btn tap btn-outline btn-primary btn-lg">Price your lot size</a>
+    </div>
+    <slot />
+  </div>
+</section>

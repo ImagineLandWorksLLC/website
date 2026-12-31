@@ -1,0 +1,103 @@
+---
+import DefaultLayout from "@layouts/DefaultLayout.astro";
+import Breadcrumb from "@components/services/Breadcrumb.astro";
+import GalleryGrid from "@components/gallery/GalleryGrid.astro";
+import GalleryLightbox from "@components/gallery/GalleryLightbox.astro";
+import ProjectCard from "@components/projects/ProjectCard.astro";
+import { publishedProjects } from "@utils/siteProjects";
+import FreeEstimateCTA from "@components/FreeEstimateCTA.astro";
+import Schema from "@components/Schema.astro";
+import type { GalleryItem } from "@data/gallery";
+import { serviceSections } from "@data/serviceSections";
+import { resolveServiceImage } from "@utils/images";
+import { shareImageUrl } from "@utils/shareImage";
+import { buildBreadcrumbSchema, SITE_URL } from "@utils/schema";
+
+// Built from each service's photos so any photo added to a service page
+// automatically shows up here too — no separate list to keep in sync.
+// Services without photos are simply not shown (no placeholder tiles).
+// Strongest photos first; services not named here follow in their usual order.
+const ORDER = ["mulching", "land-clearing", "excavation", "site-preparation", "pond-cleaning", "demolition", "tree-work", "lawn-care"];
+const rank = (anchor: string) => (ORDER.includes(anchor) ? ORDER.indexOf(anchor) : ORDER.length);
+const gallerySections = serviceSections.toSorted((a, b) => rank(a.anchor) - rank(b.anchor));
+
+const galleryItems: GalleryItem[] = gallerySections.flatMap((service) => {
+  const items: GalleryItem[] = (service.galleryPhotos ?? []).map((photo): GalleryItem => ({
+    kind: "photo",
+    photo,
+    caption: service.title,
+    category: service.anchor,
+  }));
+
+  for (const video of service.videos ?? []) {
+    items.push({
+      kind: "video",
+      src: video.src,
+      poster: { src: video.poster, alt: video.description },
+      caption: service.title,
+      category: service.anchor,
+    });
+  }
+
+  for (const { before, after } of service.beforeAfterPhotos ?? []) {
+    items.push({ kind: "before-after", before, after, caption: `${service.title}: Before & After`, category: service.anchor });
+  }
+
+  return items;
+});
+
+const categories = gallerySections
+  .filter((s) => s.galleryPhotos?.length || s.beforeAfterPhotos?.length)
+  .map((s) => ({ slug: s.anchor, label: s.title }));
+
+// Name only the kinds of work that have photos, so the title and description never promise
+// more than the page shows. They update as photos are added.
+const shown = new Intl.ListFormat("en-US").format(categories.map((c) => c.label.toLowerCase()));
+const seoTitle = "Project Photos in Lakeland, FL";
+const seoDescription = `Photos of ${shown} near Lakeland, FL.`;
+
+const sharePhoto = serviceSections.find((s) => s.anchor === "site-preparation")?.galleryPhotos?.[0];
+const sharePhotoMeta = resolveServiceImage(sharePhoto?.src);
+const share = sharePhoto && sharePhotoMeta
+  ? { image: await shareImageUrl(sharePhotoMeta), imageAlt: sharePhoto.alt }
+  : {};
+
+const breadcrumbSchema = buildBreadcrumbSchema([
+  { name: "Home",    item: `${SITE_URL}/` },
+  { name: "Gallery", item: `${SITE_URL}/gallery/` },
+]);
+---
+
+<DefaultLayout title={seoTitle} description={seoDescription} {...share}>
+  <Schema slot="head" schema={breadcrumbSchema} />
+
+  <section class="bg-base-100 pt-8 pb-4 md:pt-12">
+    <div class="container mx-auto px-6">
+      <h1 class="text-primary mb-0">Project Photos</h1>
+      <p class="text-base-content/80 text-lg mt-2 mb-0">Photos and videos of our work.</p>
+    </div>
+  </section>
+
+  <Breadcrumb
+    items={[
+      { label: "Home", href: "/" },
+      { label: "Gallery" },
+    ]}
+  />
+
+  {publishedProjects.length > 0 && (
+    <section class="bg-base-200 section-y">
+      <div class="container mx-auto px-6 max-w-6xl">
+        <h2 class="text-primary font-heading text-center mb-10">Project Case Studies</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {publishedProjects.map((project) => <ProjectCard project={project} />)}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <GalleryGrid items={galleryItems} categories={categories} />
+  <GalleryLightbox />
+
+  <FreeEstimateCTA />
+</DefaultLayout>

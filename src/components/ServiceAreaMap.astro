@@ -1,0 +1,73 @@
+---
+import type { ServiceCity } from "@data/serviceArea";
+
+interface Props {
+  cities: ServiceCity[];
+  /** Primary city to highlight (slug). Defaults to "lakeland". */
+  primarySlug?: string;
+  class?: string;
+}
+
+const { cities, primarySlug = "lakeland", class: className } = Astro.props;
+
+const pins = cities
+  .filter((c) => c.showOnMap !== false)
+  .map((c) => ({
+    name: c.name,
+    slug: c.slug,
+    lat: c.lat,
+    lng: c.lng,
+    primary: c.slug === primarySlug,
+  }));
+---
+
+<!-- isolate: Leaflet's layers use z-index 400-1000, which would otherwise cover the sticky header -->
+<div
+  data-service-map
+  data-pins={JSON.stringify(pins)}
+  class:list={[
+    "isolate w-full rounded-box overflow-hidden border border-base-300 shadow-sm",
+    "aspect-square lg:aspect-auto lg:h-full lg:min-h-96",
+    className,
+  ]}
+  aria-label="Map of the Imagine Land Works service area in Polk County, FL"
+  role="region"
+>
+  <!-- Shown while JS loads; replaced by an error message if the map cannot load -->
+  <div data-map-status class="w-full h-full min-h-80 bg-base-200 flex items-center justify-center text-center p-6 text-base-content/70 text-sm">
+    Loading map…
+  </div>
+</div>
+
+<script>
+  import { initServiceMap, type MapPin } from "@utils/serviceMap";
+
+  // Defer loading Leaflet/MapLibre (and the map init) until the map is near the
+  // viewport, so they don't ship on pages/scroll positions where it's never seen.
+  const start = (el: HTMLElement) =>
+    initServiceMap(el, JSON.parse(el.dataset.pins ?? "[]") as MapPin[]).catch(() => {
+      // Leave the page usable: every city is also listed as a text link next to the map.
+      const status = el.querySelector<HTMLElement>("[data-map-status]");
+      if (status) status.textContent = "The map couldn't load. Every city we serve is listed beside the map.";
+      delete el.dataset.leafletInit;
+    });
+
+  document.querySelectorAll<HTMLElement>("[data-service-map]").forEach((el) => {
+    if (!("IntersectionObserver" in window)) {
+      void start(el);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries, obs) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            void start(entry.target as HTMLElement);
+            obs.unobserve(entry.target);
+          }
+        }
+      },
+      { rootMargin: "300px" },
+    );
+    observer.observe(el);
+  });
+</script>

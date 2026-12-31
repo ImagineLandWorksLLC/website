@@ -1,0 +1,90 @@
+---
+import ogDefaultSrc from "@assets/images/og-default.png";
+import { shareImageSize, shareImageUrl } from "@utils/shareImage";
+
+export interface PageFrontmatter {
+  title: string;
+  description: string;
+  /** Absolute URL or site-relative path to the share image. Must be 1200×630: use shareImageUrl(). */
+  image?: string;
+  /** Alt text for the share image; defaults to a description of the default image */
+  imageAlt?: string;
+  /**
+   * Override the canonical URL (defaults to the current page URL).
+   * Pass `false` to omit the canonical link and og:url (error pages).
+   */
+  canonical?: string | false;
+  noindex?: boolean;
+  /** Open Graph type. Use "article" for resource articles. */
+  ogType?: "website" | "article";
+  /** ISO date (article pages only) */
+  publishedTime?: string;
+  modifiedTime?: string;
+  /**
+   * Breadcrumb trail after "Home", e.g. `[{ name: "About", path: "/about/" }]`.
+   * DefaultLayout turns it into BreadcrumbList JSON-LD. Use this from MDX pages,
+   * which cannot pass slot="head" content to a frontmatter layout.
+   */
+  breadcrumb?: { name: string; path: string }[];
+}
+
+type Props = PageFrontmatter;
+
+const SITE_NAME = "Imagine Land Works";
+const DEFAULT_DESCRIPTION =
+  "Imagine Land Works provides land clearing, excavation, and site preparation services in Lakeland, FL and throughout Polk County. Insured. Free estimates.";
+
+const DEFAULT_OG_ALT = "Seth, owner of Imagine Land Works, on a CAT track loader, above the company logo";
+
+const {
+  title,
+  description,
+  image,
+  imageAlt,
+  canonical = Astro.url.href,
+  noindex = false,
+  ogType = "website",
+  publishedTime,
+  modifiedTime,
+} = Astro.props;
+
+const resolvedTitle = title
+  ? (title.includes(SITE_NAME) ? title : `${title} | ${SITE_NAME}`)
+  : SITE_NAME;
+const resolvedDescription = description || DEFAULT_DESCRIPTION;
+const resolvedImage = image
+  ? new URL(image, Astro.site).href
+  : await shareImageUrl(ogDefaultSrc);
+const imageSize = shareImageSize(resolvedImage);
+const resolvedImageAlt = imageAlt ?? DEFAULT_OG_ALT;
+---
+
+<title>{resolvedTitle}</title>
+
+<meta name="description" content={resolvedDescription} />
+{noindex
+  ? <meta name="robots" content="noindex, nofollow" />
+  : <meta name="robots" content="index, follow" />
+}
+{canonical !== false && <link rel="canonical" href={canonical} />}
+
+<!-- Open Graph -->
+<meta property="og:site_name" content={SITE_NAME} />
+<meta property="og:locale" content="en_US" />
+<meta property="og:type" content={ogType} />
+{ogType === "article" && publishedTime && <meta property="article:published_time" content={publishedTime} />}
+{ogType === "article" && modifiedTime && <meta property="article:modified_time" content={modifiedTime} />}
+{canonical !== false && <meta property="og:url" content={canonical} />}
+<meta property="og:title" content={resolvedTitle} />
+<meta property="og:description" content={resolvedDescription} />
+<meta property="og:image" content={resolvedImage} />
+<meta property="og:image:alt" content={resolvedImageAlt} />
+{imageSize && <meta property="og:image:width" content={String(imageSize.width)} />}
+{imageSize && <meta property="og:image:height" content={String(imageSize.height)} />}
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={resolvedTitle} />
+<meta name="twitter:description" content={resolvedDescription} />
+<meta name="twitter:image" content={resolvedImage} />
+<meta name="twitter:image:alt" content={resolvedImageAlt} />

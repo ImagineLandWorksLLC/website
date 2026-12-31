@@ -1,0 +1,145 @@
+---
+import BookingLayout from "@layouts/BookingLayout.astro";
+import JobberForm from "@components/JobberForm.astro";
+import QuoteSummaryCard from "@components/QuoteSummaryCard.astro";
+import Schema from "@components/Schema.astro";
+import { contact } from "@data/contact";
+import { textUsHref } from "@utils/textHandoff";
+import Testimonials from "@components/Testimonials.astro";
+import { reviews } from "@data/reviews";
+import { serviceCities } from "@data/serviceArea";
+import { services } from "@data/services";
+import { buildBreadcrumbSchema, buildLocalBusinessSchema, SITE_URL } from "@utils/schema";
+
+// Same LocalBusiness node as every other page (shared @id), without its own @context.
+const { "@context": _ctx, ...businessNode } = buildLocalBusinessSchema();
+
+const contactPageSchema = {
+  "@context": "https://schema.org",
+  "@type": "ContactPage",
+  name: "Get a Free Estimate | Imagine Land Works",
+  description:
+    "Request a free estimate for land clearing, excavation, site prep, mulching, tree work, and more in Lakeland, FL & Polk County.",
+  url: "https://imaginelandworks.com/book/",
+  mainEntity: businessNode,
+};
+
+const list = new Intl.ListFormat("en-US");
+const serviceList = list.format(services.map((s) => s.title.toLowerCase()));
+const cityList = new Intl.ListFormat("en-US", { type: "unit" }).format(serviceCities.filter((c) => !c.region).map((c) => c.name));
+
+// The shortest review, to keep this page brief.
+const shortReview = reviews.toSorted((a, b) => a.text.length - b.text.length).slice(0, 1);
+
+const breadcrumbSchema = buildBreadcrumbSchema([
+  { name: "Home",          item: `${SITE_URL}/` },
+  { name: "Free Estimate", item: `${SITE_URL}/book/` },
+]);
+---
+
+<BookingLayout
+  title="Get a Free Land Clearing Estimate"
+  description="Request a free estimate from Imagine Land Works in Lakeland, FL for land clearing, excavation, site prep, mulching, tree work, and more. No obligation."
+>
+  <Schema schema={contactPageSchema} />
+  <Schema schema={breadcrumbSchema} />
+
+  <div class="container mx-auto px-6 py-12 lg:py-16">
+    <div class="grid grid-cols-1 lg:grid-cols-2 lg:grid-rows-[auto_1fr] gap-12 lg:gap-x-16 lg:gap-y-10 items-start">
+
+      <!-- In reading order for phones: intro, form, then the rest. On desktop the form is the right
+           column. The form must come before the rest here: moving it up with CSS makes the page jump
+           on slow phones, because the rest is drawn first. -->
+
+        <!-- Page header -->
+        <div>
+          <h1 class="text-primary mb-4">
+            Get a Free Estimate
+          </h1>
+          <p class="text-base-content/70 text-lg leading-relaxed">
+            Tell us about the property and the work. We'll follow up by phone or email.
+          </p>
+        </div>
+
+      <!-- ─── Right: Form Column ─────────────────────────────────── -->
+      <div class="lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-[calc(var(--header-h,5rem)+1.5rem)]" id="request-form">
+        <h2 class="sr-only" tabindex="-1" data-request-form-heading>Estimate request form</h2>
+        <!-- Phones: the card runs almost to the edge, so Jobber's frame gets 32px more width. -->
+        <div class="-mx-4 sm:mx-0 bg-base-100 rounded-box shadow-lg border border-base-300 p-2">
+          <QuoteSummaryCard />
+          <JobberForm />
+        </div>
+      </div>
+
+      <!-- ─── The rest of the left column ────────────────────────── -->
+      <div class="flex flex-col gap-12 lg:gap-10">
+
+        <!-- Call CTA card -->
+        <div class="bg-base-200 rounded-box p-6 flex flex-col gap-1.5 border border-base-300">
+          <p class="font-heading text-primary text-xs uppercase tracking-widest">
+            Prefer to call or text?
+          </p>
+          <a
+            href={contact.phone.tel}
+            class="tap inline-flex items-center self-start text-3xl font-heading tracking-wide text-primary hover:text-secondary transition-colors duration-150"
+            data-cta="call"
+          >
+            {contact.phone.display}
+          </a>
+          <div class="flex flex-wrap gap-2 mt-2">
+            <a href={contact.phone.tel} class="btn tap btn-outline btn-primary btn-sm" data-cta="call">Call</a>
+            <a href={textUsHref} class="btn tap btn-outline btn-primary btn-sm" data-cta="text">Text us</a>
+          </div>
+          <p class="text-base-content/75 text-sm mt-2 mb-0">
+            {contact.hours.filter((h) => h.hours).map((h) => `${h.days} ${h.hours}`).join(" · ")}
+          </p>
+        </div>
+
+        <Testimonials layout="compact" reviews={shortReview} />
+
+        <!-- What to expect steps -->
+        <div>
+          <h2 class="font-heading text-primary text-2xl mb-5">What Happens Next</h2>
+          <ol class="flex flex-col gap-5">
+            {
+              [
+                {
+                  title: "Send the form",
+                  body: "Tell us about your project, property size, and timeline.",
+                },
+                {
+                  title: "We'll reach out",
+                  body: "We'll call or email you to talk through your project.",
+                },
+                {
+                  title: "On-site visit & quote",
+                  body: "We visit your property and give you a written, no-obligation estimate.",
+                },
+              ].map((step, i) => (
+                <li class="flex gap-4 items-start">
+                  <span class="shrink-0 w-8 h-8 rounded-full bg-primary text-primary-content font-heading text-sm flex items-center justify-center shadow-sm">
+                    {i + 1}
+                  </span>
+                  <div>
+                    <p class="font-bold text-base-content leading-snug">
+                      {step.title}
+                    </p>
+                    <p class="text-base-content/70 text-sm mt-0.5">{step.body}</p>
+                  </div>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+
+        <!-- Service area note -->
+        <p class="text-base-content/70 text-sm leading-relaxed">
+          We quote {serviceList}. We work in {cityList} and the rest of Polk County.{" "}
+          <a href="/service-area/" class="underline hover:text-primary">See our service area</a>
+        </p>
+
+      </div>
+
+    </div>
+  </div>
+</BookingLayout>
